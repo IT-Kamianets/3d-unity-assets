@@ -1,3 +1,4 @@
+using Newtonsoft.Json.Linq;
 using System.Collections.Generic;
 using System.Runtime.Serialization;
 using ITKamianets.Engine.Scene.Model;
@@ -12,6 +13,9 @@ namespace ITKamianets.Engine.Assets.Model
     /// <summary>Mirrors asset-library.schema.json.</summary>
     public class AssetLibraryData
     {
+        /// <summary>Fields this version does not know (from a newer schema or another tool). Kept as they are and written back on save.</summary>
+        [JsonExtensionData] public IDictionary<string, JToken> Extra;
+
         public const string CurrentSchemaVersion = "1.0.0";
 
         [JsonProperty("schemaVersion")] public string SchemaVersion = CurrentSchemaVersion;
@@ -34,6 +38,9 @@ namespace ITKamianets.Engine.Assets.Model
     /// <summary>Mirrors asset.schema.json#/$defs/Asset.</summary>
     public class AssetData
     {
+        /// <summary>Fields this version does not know (from a newer schema or another tool). Kept as they are and written back on save.</summary>
+        [JsonExtensionData] public IDictionary<string, JToken> Extra;
+
         [JsonProperty("id")] public string Id;
         [JsonProperty("name", NullValueHandling = NullValueHandling.Ignore)] public string Name;
         [JsonProperty("kind")] public AssetKind Kind;
@@ -48,6 +55,9 @@ namespace ITKamianets.Engine.Assets.Model
     /// <summary>Mirrors asset.schema.json#/$defs/Source.</summary>
     public class AssetSourceData
     {
+        /// <summary>Fields this version does not know (from a newer schema or another tool). Kept as they are and written back on save.</summary>
+        [JsonExtensionData] public IDictionary<string, JToken> Extra;
+
         /// <summary>As written in the library: relative to the library file, or an absolute URL.</summary>
         [JsonProperty("uri")] public string Uri;
 
@@ -58,6 +68,9 @@ namespace ITKamianets.Engine.Assets.Model
     /// <summary>Mirrors asset.schema.json#/$defs/Material.</summary>
     public class MaterialData
     {
+        /// <summary>Fields this version does not know (from a newer schema or another tool). Kept as they are and written back on save.</summary>
+        [JsonExtensionData] public IDictionary<string, JToken> Extra;
+
         [JsonProperty("baseColor", NullValueHandling = NullValueHandling.Ignore)] public ColorData BaseColor;
         [JsonProperty("baseColorTexture", NullValueHandling = NullValueHandling.Ignore)] public string BaseColorTexture;
         [JsonProperty("metallic", NullValueHandling = NullValueHandling.Ignore)] public float? Metallic;
@@ -69,6 +82,9 @@ namespace ITKamianets.Engine.Assets.Model
     /// <summary>Mirrors asset.schema.json#/$defs/Placeholder.</summary>
     public class PlaceholderData
     {
+        /// <summary>Fields this version does not know (from a newer schema or another tool). Kept as they are and written back on save.</summary>
+        [JsonExtensionData] public IDictionary<string, JToken> Extra;
+
         /// <summary>box, sphere or capsule.</summary>
         [JsonProperty("shape")] public string Shape = "box";
         [JsonProperty("color", NullValueHandling = NullValueHandling.Ignore)] public ColorData Color;
@@ -97,9 +113,20 @@ namespace ITKamianets.Engine.Assets.Model
             Formatting = Formatting.Indented,
         };
 
+        /// <summary>
+        /// Reads a library. Fields this version does not know (such as 1.1.0 <c>production</c> blocks) are kept and written back.
+        /// A missing or newer-major <c>schemaVersion</c> is reported in the log.
+        /// </summary>
         public static AssetLibraryData Deserialize(string json)
         {
-            return JsonConvert.DeserializeObject<AssetLibraryData>(json, Settings);
+            var library = JsonConvert.DeserializeObject<AssetLibraryData>(json, Settings);
+            var problem = library != null ? ITKamianets.Engine.Scene.SchemaVersions.Problem(library.SchemaVersion, AssetLibraryData.CurrentSchemaVersion) : null;
+            if (problem != null)
+            {
+                ITKamianets.Engine.Core.EngineLog.Warning("Assets", $"Library '{library.LibraryId}': {problem}.");
+            }
+
+            return library;
         }
 
         public static string Serialize(AssetLibraryData library)

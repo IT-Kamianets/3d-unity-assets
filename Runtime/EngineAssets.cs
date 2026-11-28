@@ -48,6 +48,17 @@ namespace ITKamianets.Engine.Assets
         private readonly Dictionary<string, List<Action<Object>>> _pending = new Dictionary<string, List<Action<Object>>>();
         private readonly HashSet<string> _failed = new HashSet<string>();
         private readonly Dictionary<string, IDisposable> _imports = new Dictionary<string, IDisposable>();
+        // How many placed objects (from Instantiate) show each model right now.
+        private readonly Dictionary<string, int> _refs = new Dictionary<string, int>();
+
+        /// <summary>
+        /// Frees a model once the last object placed with <see cref="Instantiate"/> is destroyed, so unloading a scene frees the
+        /// models only it used. On by default. Assets loaded with <see cref="Load{T}"/> are kept until <see cref="Unload"/>.
+        /// </summary>
+        public bool UnloadWhenUnused { get; set; } = true;
+
+        /// <summary>How many placed objects show <paramref name="id"/> now.</summary>
+        public int ReferenceCount(string id) => id != null && _refs.TryGetValue(id, out var count) ? count : 0;
         private readonly Dictionary<Color, Material> _placeholderMaterials = new Dictionary<Color, Material>();
 
         private AssetsRunner _runner;
@@ -182,6 +193,7 @@ namespace ITKamianets.Engine.Assets
         {
             var root = new GameObject(id);
             root.transform.SetParent(parent, false);
+            Retain(id, root);
 
             if (_loaded.TryGetValue(id, out var cached) && cached is GameObject prototype)
             {
@@ -249,6 +261,36 @@ namespace ITKamianets.Engine.Assets
             {
                 import.Dispose();
                 _imports.Remove(id);
+            }
+        }
+
+        private void Retain(string id, GameObject root)
+        {
+            if (string.IsNullOrEmpty(id))
+            {
+                return;
+            }
+
+            _refs[id] = ReferenceCount(id) + 1;
+            var instance = root.AddComponent<AssetInstance>();
+            instance.Owner = this;
+            instance.Id = id;
+        }
+
+        private void Release(string id)
+        {
+            var count = ReferenceCount(id) - 1;
+            if (count > 0)
+            {
+                _refs[id] = count;
+                return;
+            }
+
+            _refs.Remove(id);
+            // A model still loading is left to finish; it is freed when it is next unused.
+            if (UnloadWhenUnused && !_pending.ContainsKey(id) && _loaded.TryGetValue(id, out var loaded) && loaded is GameObject)
+            {
+                Unload(id);
             }
         }
 
@@ -749,6 +791,19 @@ namespace ITKamianets.Engine.Assets
         /// <summary>Runs downloads; hidden and kept across scene loads.</summary>
         private sealed class AssetsRunner : MonoBehaviour
         {
+        }
+
+        /// <summary>Marks an object placed by <see cref="Instantiate"/>; when it is destroyed its model loses a user.</summary>
+        private sealed class AssetInstance : MonoBehaviour
+        {
+            [NonSerialized] public EngineAssets Owner;
+            [NonSerialized] public string Id;
+
+            private void OnDestroy()
+            {
+                Owner?.Release(Id);
+                Owner = null;
+            }
         }
     }
 }
