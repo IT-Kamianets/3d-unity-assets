@@ -65,24 +65,52 @@ namespace ITKamianets.Engine.Assets
                     continue;
                 }
 
+                var problem = AssetUris.CheckDefinition(asset);
+                if (problem != null)
+                {
+                    EngineLog.Warning(LogCategory, $"Asset '{asset.Id}' in library '{library.LibraryId}' is skipped: {problem}.");
+                    continue;
+                }
+
                 if (_definitions.ContainsKey(asset.Id))
                 {
                     EngineLog.Warning(LogCategory, $"Asset '{asset.Id}' is defined again by library '{library.LibraryId}'; the new definition wins.");
+                    // What was loaded for the old definition is not this asset any more.
+                    Unload(asset.Id);
                 }
 
                 _definitions[asset.Id] = asset;
+                _sourceUris.Remove(asset.Id);
                 if (asset.Source != null)
                 {
-                    _sourceUris[asset.Id] = ResolveUri(baseUri, asset.Source.Uri);
+                    var uri = AssetUris.Resolve(baseUri, asset.Source.Uri, out var refused);
+                    if (uri != null)
+                    {
+                        _sourceUris[asset.Id] = uri;
+                    }
+                    else
+                    {
+                        EngineLog.Warning(LogCategory, $"Asset '{asset.Id}': source '{asset.Source.Uri}' is refused ({refused}).");
+                    }
                 }
             }
 
             EngineLog.Debug(LogCategory, $"Library '{library.LibraryId}': {library.Assets.Count} assets.");
         }
 
-        /// <summary>Reads a library file from disk; its sources are relative to the file's folder.</summary>
+        /// <summary>
+        /// Reads a library file from disk; its sources are relative to the file's folder. A URL or a platform path that
+        /// is not a plain file (StreamingAssets on Android is <c>jar:file://…</c>) goes to <see cref="LoadLibraryFromUrl"/>
+        /// instead: then this returns null and the library is added once it has downloaded.
+        /// </summary>
         public AssetLibraryData LoadLibrary(string path)
         {
+            if (AssetUris.HasScheme(path))
+            {
+                LoadLibraryFromUrl(path, null);
+                return null;
+            }
+
             var library = AssetJson.Deserialize(File.ReadAllText(path));
             AddLibrary(library, Path.GetDirectoryName(Path.GetFullPath(path)));
             return library;
@@ -99,8 +127,18 @@ namespace ITKamianets.Engine.Assets
                     return;
                 }
 
-                var library = AssetJson.Deserialize(request.downloadHandler.text);
-                AddLibrary(library, url.Substring(0, url.LastIndexOf('/') + 1));
+                AssetLibraryData library;
+                try
+                {
+                    library = AssetJson.Deserialize(request.downloadHandler.text);
+                    AddLibrary(library, url.Substring(0, url.LastIndexOf('/') + 1));
+                }
+                catch (Exception exception)
+                {
+                    EngineLog.Warning(LogCategory, $"Library {url} could not be read: {exception.Message}");
+                    library = null;
+                }
+
                 done?.Invoke(library);
             }));
         }
@@ -277,6 +315,34 @@ namespace ITKamianets.Engine.Assets
             }
 
             _sourceUris.TryGetValue(id, out var uri);
+            try
+            {
+                StartLoad(id, definition, uri);
+            }
+            catch (Exception exception)
+            {
+                // Whatever went wrong, the callers waiting for this id hear about it.
+                if (_pending.ContainsKey(id))
+                {
+                    Fail(id, exception.Message);
+                }
+            }
+        }
+
+        private void StartLoad(string id, AssetData definition, string uri)
+        {
+            if ((definition.Kind == AssetKind.Texture || definition.Kind == AssetKind.Audio) && string.IsNullOrEmpty(uri))
+            {
+                Fail(id, definition.Source == null ? "it has no source file" : "its source file is refused");
+                return;
+            }
+
+            if (definition.Kind == AssetKind.Model && definition.Source != null && string.IsNullOrEmpty(uri))
+            {
+                Fail(id, "its source file is refused");
+                return;
+            }
+
             switch (definition.Kind)
             {
                 case AssetKind.Model:
@@ -309,6 +375,9 @@ namespace ITKamianets.Engine.Assets
 
                         Finish(id, clip, $"could not load sound {uri}");
                     }));
+                    break;
+                default:
+                    Fail(id, $"unknown kind '{definition.Kind}'");
                     break;
             }
         }
@@ -362,12 +431,23 @@ namespace ITKamianets.Engine.Assets
                 }
 
                 _imports[id] = import;
-                ApplyMaterials(prototype, definition.Materials, () => Complete(id, prototype));
+                try
+                {
+                    ApplyMaterials(prototype, definition.Materials, () => Complete(id, prototype));
+                }
+                catch (Exception exception)
+                {
+                    DestroyObject(prototype);
+                    _imports.Remove(id);
+                    import.Dispose();
+                    Fail(id, $"{uri}: {exception.Message}");
+                }
+                return;
             }
             catch (Exception exception)
             {
                 import.Dispose();
-                Fail(id, $"{uri}: {exception.Message}");
+                if (_pending.ContainsKey(id)) Fail(id, $"{uri}: {exception.Message}");
             }
         }
 #endif
@@ -536,6 +616,12 @@ namespace ITKamianets.Engine.Assets
 
         private void Fail(string id, string reason)
         {
+            // Only a load that is still waiting can fail; a second report for the same load is ignored.
+            if (!_pending.ContainsKey(id))
+            {
+                return;
+            }
+
             _failed.Add(id);
             EngineLog.Warning(LogCategory, $"Asset '{id}' not loaded: {reason}.");
             LoadFailed?.Invoke(id, reason);
@@ -611,36 +697,26 @@ namespace ITKamianets.Engine.Assets
             using (request)
             {
                 yield return request.SendWebRequest();
-                if (request.result != UnityWebRequest.Result.Success)
+                var ok = request.result == UnityWebRequest.Result.Success;
+                if (!ok)
                 {
                     EngineLog.Warning(LogCategory, $"{request.url}: {request.error}");
-                    done(null);
                 }
-                else
+
+                try
                 {
-                    done(request);
+                    done(ok ? request : null);
+                }
+                catch (Exception exception)
+                {
+                    // A handler that throws must not leave its id waiting forever.
+                    Debug.LogException(exception);
+                    if (ok)
+                    {
+                        done(null);
+                    }
                 }
             }
-        }
-
-        private static string ResolveUri(string baseUri, string uri)
-        {
-            if (string.IsNullOrEmpty(uri) || uri.Contains("://"))
-            {
-                return uri;
-            }
-
-            if (string.IsNullOrEmpty(baseUri))
-            {
-                return uri;
-            }
-
-            if (baseUri.Contains("://"))
-            {
-                return new Uri(new Uri(baseUri.EndsWith("/") ? baseUri : baseUri + "/"), uri).AbsoluteUri;
-            }
-
-            return new Uri(Path.GetFullPath(Path.Combine(baseUri, uri))).AbsoluteUri;
         }
 
         private static AudioType AudioTypeFor(string format)

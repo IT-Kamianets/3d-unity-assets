@@ -18,7 +18,7 @@
     "versionDefines": [
         {
             "name": "com.unity.cloud.gltfast",
-            "expression": "",
+            "expression": "[5.0.0,)",
             "define": "GLTFAST_PRESENT"
         }
     ],
