@@ -1,9 +1,9 @@
 # Changelog
 
-All notable changes to this package will be documented in this file.
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+All notable changes to this package are documented in this file. Since 0.2.0 the entries are written by
+[Changesets](https://github.com/changesets/changesets) when the release pull request is merged; do not edit
+the new sections by hand. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) and
+the package adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## 0.2.0
 
@@ -16,7 +16,7 @@ Fixes from the November 2026 code review:
 - Library fields this version does not know are kept and written back (`Extra`); a missing or newer-major `schemaVersion` is logged.
 - Engine dependencies are declared in `package.json`, so a registry resolves the whole tree.
 
-## [Unreleased]
+## 0.1.0
 
 ### Added
 

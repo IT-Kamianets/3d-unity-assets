@@ -4,6 +4,26 @@
 
 It is responsible for discovering, loading, caching, and managing 3D assets used by engine scenes.
 
+### Install
+
+In Unity open Window > Package Manager > + > Add package from git URL and enter the URL with the version tag:
+
+```text
+https://github.com/IT-Kamianets/3d-unity-assets.git#v<version>
+```
+
+or add it to `Packages/manifest.json` of the game (pin a tag, never a branch):
+
+```json
+{
+  "dependencies": {
+    "com.itkamianets.3d-unity-assets": "https://github.com/IT-Kamianets/3d-unity-assets.git#v0.2.0"
+  }
+}
+```
+
+The versions are the tags `v0.2.0`, `v0.3.0` and so on, listed on the [releases page](https://github.com/IT-Kamianets/3d-unity-assets/releases) with their changelog. Unity needs 6000.6 or newer. The package needs `com.itkamianets.3d-unity-core` and `com.itkamianets.3d-unity-scene`; Unity does not resolve git dependencies, so add their git URLs to the manifest too.
+
 ### Logic
 
 Scenes should reference assets instead of embedding implementation-specific Unity objects.
