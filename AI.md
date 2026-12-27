@@ -6,7 +6,7 @@ placeholders while loading, a missing-asset stand-in, caching and unloading. It 
 `3d-unity-scene`. Namespace `ITKamianets.Engine.Assets` (model types in `ITKamianets.Engine.Assets.Model`), assemblies
 `ITKamianets.Engine.Assets` (references `ITKamianets.Engine.Core`, `ITKamianets.Engine.Scene`, `glTFast`, uses
 Newtonsoft.Json), `ITKamianets.Engine.Assets.Editor` (empty so far) and the two test assemblies. Depends on
-`com.itkamianets.3d-unity-core` and `com.itkamianets.3d-unity-scene`. Unity 6000.6. Version in `package.json`.
+`com.itkamianets.3d-unity-core` and `com.itkamianets.3d-unity-scene`. Unity 6000.7. Version in `package.json`.
 
 ## Public API by file
 
@@ -48,7 +48,7 @@ Newtonsoft.Json), `ITKamianets.Engine.Assets.Editor` (empty so far) and the two 
 
 CI does not run Unity (no license): C# is not compiled and `Tests/` do not run there. CI checks the changeset,
 `package.json`, the `.meta` pairs and the release step. Compile and run the Test Runner (EditMode and PlayMode)
-in Unity 6000.6 before opening a pull request and say so in it.
+in Unity 6000.7 before opening a pull request and say so in it.
 
 ## Releasing
 
