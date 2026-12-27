@@ -3,7 +3,7 @@
   "version": "0.2.0",
   "displayName": "IT-Kamianets 3D Engine: Unity Assets",
   "description": "Loads 3d-asset-schema assets by id in Unity: GLB models (with glTFast), materials, textures, sounds, Unity prefabs from a catalog; placeholders while loading, a missing-asset stand-in, caching and unloading. Resolves scene objects for 3d-unity-scene.",
-  "unity": "6000.6",
+  "unity": "6000.7",
   "license": "MIT",
   "author": {
     "name": "IT Kamianets"

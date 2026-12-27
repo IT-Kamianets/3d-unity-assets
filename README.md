@@ -22,7 +22,7 @@ or add it to `Packages/manifest.json` of the game (pin a tag, never a branch):
 }
 ```
 
-The versions are the tags `v0.2.0`, `v0.3.0` and so on, listed on the [releases page](https://github.com/IT-Kamianets/3d-unity-assets/releases) with their changelog. Unity needs 6000.6 or newer. The package needs `com.itkamianets.3d-unity-core` and `com.itkamianets.3d-unity-scene`; Unity does not resolve git dependencies, so add their git URLs to the manifest too.
+The versions are the tags `v0.2.0`, `v0.3.0` and so on, listed on the [releases page](https://github.com/IT-Kamianets/3d-unity-assets/releases) with their changelog. Unity needs 6000.7 or newer. The package needs `com.itkamianets.3d-unity-core` and `com.itkamianets.3d-unity-scene`; Unity does not resolve git dependencies, so add their git URLs to the manifest too.
 
 ### Logic
 
